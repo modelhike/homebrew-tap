@@ -3,8 +3,8 @@ require "etc"
 class Modelhike < Formula
   desc "Deterministic model-driven code-generation toolchain CLI"
   homepage "https://www.modelhike.com/"
-  url "https://github.com/modelhike/modelhike-cli/archive/refs/tags/v0.4.0.tar.gz"
-  sha256 "9699e85ee9004b7e0a51f4017413cbe8009a26b3f10f8a7e37e6b73de74a224b"
+  url "https://github.com/modelhike/modelhike-cli/archive/refs/tags/v0.6.0.tar.gz"
+  sha256 "33b713a98ff84cf4df4e9c06b5396d7c64dd7c7b410a1558f74f520228a8311f"
   license "MIT"
 
   livecheck do
