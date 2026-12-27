@@ -7,7 +7,7 @@ It is checked out as the `ecosystem/homebrew` submodule in the
 `modelhike/modelhike-monorepo` workspace; commit formula changes here and
 update the monorepo submodule pointer in the same change.
 The formula builds the `modelhike` CLI from the tagged `modelhike-cli`
-source archive. It reuses an existing Blood 0.0.22 installation under
+source archive. It reuses an existing Blood 0.0.25 installation under
 `~/.blood`. If Blood is missing, the formula stops and prints Blood's official
 installation instructions.
 
@@ -18,7 +18,7 @@ installation instructions.
 | macOS 15+ on Apple Silicon | Supported |
 | Linux x86-64 | Supported (Homebrew on Linux; `llvm` installed as a dependency) |
 | Linux arm64 | Supported (Homebrew on Linux; `llvm` installed as a dependency) |
-| macOS Intel | Not supported (Blood 0.0.22 has no Intel macOS build) |
+| macOS Intel | Not supported (Blood 0.0.25 has no Intel macOS build) |
 
 On Linux, the formula installs `llvm` and uses its Clang. Blood requires
 glibc 2.27+ and Clang 16+.
@@ -31,12 +31,13 @@ self-contained; Blood is not needed at runtime.
 
 For a machine without Blood installed (macOS or Linux):
 
-1. Install Blood 0.0.22 with Blood's official installer:
+1. Install Blood 0.0.25 with Blood's official installer:
 
    ```sh
-   curl -fsSLO https://raw.githubusercontent.com/anomalyco/blood/v0.0.22/tools/install/install.sh
-   sh install.sh --version 0.0.22
+   curl -fsSLO https://raw.githubusercontent.com/anomalyco/blood/v0.0.25/tools/install/install.sh
+   sh install.sh --version 0.0.25
    export PATH="$HOME/.blood/bin:$PATH"
+   blood --version
    ```
 
 2. Install ModelHike from the tap:
@@ -45,12 +46,39 @@ For a machine without Blood installed (macOS or Linux):
    brew install modelhike/tap/modelhike
    ```
 
-If Blood 0.0.22 is already installed under `~/.blood`, skip step 1. If Blood is
+3. Initialize Homebrew in the current shell and check the CLI:
+
+   ```sh
+   eval "$(brew shellenv)"
+   modelhike --help
+   ```
+
+If Blood 0.0.25 is already installed under `~/.blood`, skip step 1. If Blood is
 missing, `brew install` stops and prints the official installer instructions.
+Run the `export` and `blood --version` commands in the same terminal before
+retrying `brew install`. To make `blood` available in future terminals, add
+`export PATH="$HOME/.blood/bin:$PATH"` to your shell startup file (for example,
+`~/.zprofile` for zsh or `~/.bashrc` for bash).
+The `eval` command makes Homebrew's `bin` directory available in the current
+terminal. To make that persistent, add it to your shell startup file (for
+example, `~/.zprofile` for zsh or `~/.bashrc` for bash).
 
 The fully qualified formula name makes Homebrew tap this repository if needed
 and trust only the `modelhike` formula; it does not grant trust to the whole
 tap.
+
+If the shell reports `modelhike: command not found`, first check the installed
+binary directly, then initialize Homebrew's shell environment as above:
+
+```sh
+"$(brew --prefix)/bin/modelhike" --help
+eval "$(brew shellenv)"
+modelhike --help
+```
+
+The formula installs the executable under Homebrew's prefix; it cannot update
+the `PATH` of an already-open shell. Running `modelhike` without arguments is a
+CLI usage error; use `modelhike --help` to see available commands.
 
 ## Test this formula from a checkout
 

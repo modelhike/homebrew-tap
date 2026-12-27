@@ -1,3 +1,5 @@
+require "etc"
+
 class Modelhike < Formula
   desc "Deterministic model-driven code-generation toolchain CLI"
   homepage "https://www.modelhike.com/"
@@ -10,11 +12,13 @@ class Modelhike < Formula
     regex(/^v?(\d+(?:\.\d+)+)$/i)
   end
 
-  BLOOD_VERSION = "0.0.22".freeze
-
-  depends_on macos: :sequoia
+  BLOOD_VERSION = "0.0.25".freeze
 
   uses_from_macos "git"
+
+  on_macos do
+    depends_on macos: :sequoia
+  end
 
   on_linux do
     depends_on "llvm"
@@ -23,7 +27,7 @@ class Modelhike < Formula
   allow_network_access! :build
 
   def user_home
-    Pathname(ENV.fetch("HOMEBREW_USER_CONFIG_HOME")).dirname
+    Pathname(Etc.getpwuid(Process.uid).dir)
   end
 
   def installed_blood
@@ -32,6 +36,7 @@ class Modelhike < Formula
     blood = toolchain/"blood"
     return unless blood.executable?
     return unless (toolchain/"std-store"/"sysroot.k2").file?
+    return unless Utils.safe_popen_read(blood, "--version").start_with?("blood #{BLOOD_VERSION} ")
 
     blood
   end
@@ -45,25 +50,53 @@ class Modelhike < Formula
     unless blood
       odie <<~EOS
         Blood #{BLOOD_VERSION} is required to build ModelHike.
-        Install it with Blood's official installer:
+        Install it with Blood's official installer, then verify it:
           curl -fsSLO https://raw.githubusercontent.com/anomalyco/blood/v#{BLOOD_VERSION}/tools/install/install.sh
           sh install.sh --version #{BLOOD_VERSION}
           export PATH="$HOME/.blood/bin:$PATH"
+          blood --version
+        Run these commands in the same shell, then retry `brew install`.
+        Add the export line to your shell startup file to keep `blood` on PATH
+        in new terminals (for example, ~/.zprofile for zsh or ~/.bashrc for bash).
       EOS
     end
 
     cache = HOMEBREW_CACHE/"blood-pkg-cache"
     cache.mkpath
-    user_cache = user_home/".cache/blood/pkgs"
+    user_cache = user_home/".cache/blood/v1/pkgs"
     cp_r user_cache.children, cache if cache.children.empty? && user_cache.directory?
+    cache.chmod(0700)
+    blood_cache = HOMEBREW_CACHE/"blood-cache"
+    blood_cache.mkpath
+    blood_cache.chmod(0700)
 
     ENV["BLOOD_TOOLCHAIN"] = "local"
+    ENV["BLOOD_CACHE_DIR"] = blood_cache.to_s
     ENV["BLOOD_PKG_CACHE"] = cache.to_s
     ENV.prepend_path "PATH", formula_opt_bin("llvm") if OS.linux?
 
     system blood, "pkg", "lock"
     system blood, "build", "modelhike_cli.main", "--release", "-o", "modelhike"
     bin.install "modelhike"
+  end
+
+  def caveats
+    <<~EOS
+      If `modelhike` is not found, initialize Homebrew's environment in this
+      shell with:
+        eval "$(#{HOMEBREW_PREFIX}/bin/brew shellenv)"
+      Add that line to your shell startup file to keep it available in new
+      terminals (for example, ~/.zprofile for zsh or ~/.bashrc for bash).
+
+      The installed executable is:
+        #{HOMEBREW_PREFIX}/bin/modelhike
+
+      Blood is only needed to build ModelHike. If you also want the `blood`
+      command available after installing it, add this to PATH:
+        export PATH="$HOME/.blood/bin:$PATH"
+      Add that line to your shell startup file (for example, ~/.zprofile for
+      zsh or ~/.bashrc for bash).
+    EOS
   end
 
   test do
