@@ -1,0 +1,100 @@
+# Homebrew
+
+This repository is the canonical source for the `modelhike/tap` Homebrew tap
+(`modelhike/homebrew-tap` on GitHub). Homebrew maps `modelhike/tap` to the
+`modelhike/homebrew-tap` repository name and expects formulae below `Formula/`.
+The formula builds the `modelhike` CLI from the tagged `modelhike-cli`
+source archive. It reuses an existing Blood 0.0.22 installation under
+`~/.blood`. If Blood is missing, the formula stops and prints Blood's official
+installation instructions.
+
+## Supported platforms
+
+| Platform | Status |
+|---|---|
+| macOS 15+ on Apple Silicon | Supported |
+| Linux x86-64 | Supported (Homebrew on Linux; `llvm` installed as a dependency) |
+| Linux arm64 | Supported (Homebrew on Linux; `llvm` installed as a dependency) |
+| macOS Intel | Not supported (Blood 0.0.22 has no Intel macOS build) |
+
+On Linux, the formula installs `llvm` and uses its Clang. Blood requires
+glibc 2.27+ and Clang 16+.
+
+The formula needs network access during `brew install` to fetch the source
+archive and Blood dependencies. The installed `modelhike` binary is
+self-contained; Blood is not needed at runtime.
+
+## Cold install
+
+For a machine without Blood installed (macOS or Linux):
+
+1. Install Blood 0.0.22 with Blood's official installer:
+
+   ```sh
+   curl -fsSLO https://raw.githubusercontent.com/anomalyco/blood/v0.0.22/tools/install/install.sh
+   sh install.sh --version 0.0.22
+   export PATH="$HOME/.blood/bin:$PATH"
+   ```
+
+2. Install ModelHike from the tap:
+
+   ```sh
+   brew install modelhike/tap/modelhike
+   ```
+
+If Blood 0.0.22 is already installed under `~/.blood`, skip step 1. If Blood is
+missing, `brew install` stops and prints the official installer instructions.
+
+The fully qualified formula name makes Homebrew tap this repository if needed
+and trust only the `modelhike` formula; it does not grant trust to the whole
+tap.
+
+## Test this formula from a checkout
+
+Homebrew 7 does not install formula files by path. Tap the checkout as a
+temporary tap, install and test it, then remove it:
+
+```sh
+brew tap modelhike/local-test "$(pwd)"
+brew trust modelhike/local-test
+brew install modelhike/local-test/modelhike
+brew test modelhike/local-test/modelhike
+"$(brew --prefix)/bin/modelhike" devtester
+brew uninstall --force modelhike/local-test/modelhike
+brew untap modelhike/local-test
+```
+
+This builds from source. On macOS it needs `brew`, `git`, and the Xcode Command
+Line Tools. On Linux it needs Homebrew on Linux; the formula installs `llvm`
+automatically.
+
+## Verify the CLI
+
+```sh
+modelhike devtester
+modelhike help
+```
+
+`modelhike devtester` is self-contained and exercises validation, explanation,
+preflight, and generation over the embedded blueprints.
+
+## Formula maintenance
+
+The formula pins three kinds of inputs:
+
+1. The `modelhike-cli` source tag and its GitHub archive SHA-256 (`url`/`sha256`).
+2. The required Blood version (`BLOOD_VERSION`). Blood must already be
+   installed by the user.
+3. Supported platforms: macOS 15+ on Apple Silicon (`depends_on macos: :sequoia`)
+   and Linux x86-64/arm64 (`llvm` dependency).
+
+When cutting a release:
+
+1. Bump `url` and `sha256` to the new `modelhike-cli` tag and archive checksum.
+2. If Blood changed, update `BLOOD_VERSION` and the cold-install instructions in
+   this README.
+3. Run `brew style Formula/modelhike.rb`.
+4. Follow "Test this formula from a checkout" to verify the install and test
+   pass.
+5. Commit and push this repository. Homebrew reads `Formula/modelhike.rb`
+   directly from the repository root layout.
