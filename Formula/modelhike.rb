@@ -1,8 +1,8 @@
 class Modelhike < Formula
   desc "Deterministic model-driven code-generation toolchain CLI"
   homepage "https://www.modelhike.com/"
-  url "https://github.com/modelhike/modelhike-cli/archive/refs/tags/v0.3.0.tar.gz"
-  sha256 "5e95c61158c9bf11306b5b6385569b7ef0cd826ccf4290c13d9002785a50af98"
+  url "https://github.com/modelhike/modelhike-cli/archive/refs/tags/v0.4.0.tar.gz"
+  sha256 "9699e85ee9004b7e0a51f4017413cbe8009a26b3f10f8a7e37e6b73de74a224b"
   license "MIT"
 
   livecheck do

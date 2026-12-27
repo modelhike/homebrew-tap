@@ -3,6 +3,9 @@
 This repository is the canonical source for the `modelhike/tap` Homebrew tap
 (`modelhike/homebrew-tap` on GitHub). Homebrew maps `modelhike/tap` to the
 `modelhike/homebrew-tap` repository name and expects formulae below `Formula/`.
+It is checked out as the `ecosystem/homebrew` submodule in the
+`modelhike/modelhike-monorepo` workspace; commit formula changes here and
+update the monorepo submodule pointer in the same change.
 The formula builds the `modelhike` CLI from the tagged `modelhike-cli`
 source archive. It reuses an existing Blood 0.0.22 installation under
 `~/.blood`. If Blood is missing, the formula stops and prints Blood's official
@@ -68,6 +71,9 @@ This builds from source. On macOS it needs `brew`, `git`, and the Xcode Command
 Line Tools. On Linux it needs Homebrew on Linux; the formula installs `llvm`
 automatically.
 
+From the monorepo root, `just test-homebrew` runs the same tap, install, and
+test flow against `ecosystem/homebrew/Formula/modelhike.rb` in a throwaway tap.
+
 ## Verify the CLI
 
 ```sh
@@ -96,5 +102,6 @@ When cutting a release:
 3. Run `brew style Formula/modelhike.rb`.
 4. Follow "Test this formula from a checkout" to verify the install and test
    pass.
-5. Commit and push this repository. Homebrew reads `Formula/modelhike.rb`
-   directly from the repository root layout.
+5. Commit and push this repository (`modelhike/homebrew-tap`), then commit the
+   updated `ecosystem/homebrew` submodule pointer in the monorepo. Homebrew
+   reads `Formula/modelhike.rb` directly from the repository root layout.
