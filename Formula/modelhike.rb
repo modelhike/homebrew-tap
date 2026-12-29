@@ -12,8 +12,6 @@ class Modelhike < Formula
     regex(/^v?(\d+(?:\.\d+)+)$/i)
   end
 
-  BLOOD_VERSION = "0.0.25".freeze
-
   uses_from_macos "git"
 
   on_macos do
@@ -30,32 +28,55 @@ class Modelhike < Formula
     Pathname(Etc.getpwuid(Process.uid).dir)
   end
 
-  def installed_blood
-    root = Pathname(ENV.fetch("BLOOD_HOME", user_home/".blood"))
-    toolchain = root/"toolchains"/"v#{BLOOD_VERSION}"
-    blood = toolchain/"blood"
-    return unless blood.executable?
-    return unless (toolchain/"std-store"/"sysroot.k2").file?
-    return unless Utils.safe_popen_read(blood, "--version").start_with?("blood #{BLOOD_VERSION} ")
+  # Probes a Blood executable without resolving or downloading any toolchain:
+  # the neutral working directory keeps it outside every package, and
+  # BLOOD_TOOLCHAIN=local skips the manifest pin lookup entirely.
+  # Kernel.system is required here: a formula's `system` raises BuildError on
+  # failure instead of returning false and does not accept environment or
+  # directory options.
+  def blood_runs?(candidate)
+    return false unless candidate.executable?
 
-    blood
+    Kernel.system({ "BLOOD_TOOLCHAIN" => "local" }, candidate.to_s, "--version",
+                  chdir: HOMEBREW_CACHE, out: File::NULL, err: File::NULL) == true
+  end
+
+  # Finds a working Blood installation. Any version can bootstrap the build:
+  # the compiler toolchain is pinned by the source package's manifest and
+  # Blood resolves it automatically during the build.
+  #
+  # brew filters the user environment down to a fixed allowlist plus HOMEBREW_*
+  # variables before any formula code runs, and superenv resets PATH to its shim
+  # directories, so BLOOD_HOME and PATH lookups cannot work here. HOMEBREW_BLOOD
+  # is the one user-controllable channel; the default is the official install
+  # location in the user's real home (not the throwaway build HOME).
+  def bootstrap_blood
+    override = ENV.fetch("HOMEBREW_BLOOD", nil)
+    if override
+      candidate = Pathname(override)
+      return candidate if blood_runs?(candidate)
+
+      opoo "HOMEBREW_BLOOD=#{override} is not a working Blood executable."
+      return
+    end
+
+    candidate = user_home/".blood"/"bin"/"blood"
+    candidate if blood_runs?(candidate)
   end
 
   def install
     if OS.mac? && !Hardware::CPU.arm?
-      odie "ModelHike requires Apple Silicon on macOS; Blood #{BLOOD_VERSION} has no Intel macOS build."
+      odie "ModelHike requires Apple Silicon on macOS; Blood has no Intel macOS build."
     end
 
-    blood = installed_blood
+    blood = bootstrap_blood
     unless blood
       odie <<~EOS
-        Blood #{BLOOD_VERSION} is required to build ModelHike.
-        Install it with Blood's official installer, then verify it:
-          curl -fsSLO https://raw.githubusercontent.com/anomalyco/blood/v#{BLOOD_VERSION}/tools/install/install.sh
-          sh install.sh --version #{BLOOD_VERSION}
+        Blood is required to build ModelHike.
+        Install it with Blood's official installer, then retry `brew install`:
+          curl -fsSL https://blood-lang.org/install.sh | sh
           export PATH="$HOME/.blood/bin:$PATH"
           blood --version
-        Run these commands in the same shell, then retry `brew install`.
         Add the export line to your shell startup file to keep `blood` on PATH
         in new terminals (for example, ~/.zprofile for zsh or ~/.bashrc for bash).
       EOS
@@ -70,7 +91,18 @@ class Modelhike < Formula
     blood_cache.mkpath
     blood_cache.chmod(0700)
 
-    ENV["BLOOD_TOOLCHAIN"] = "local"
+    # Homebrew gives builds a throwaway HOME, but Blood resolves and installs
+    # toolchains under HOME. Point HOME at a persistent cache directory so the
+    # toolchain pinned by this release's manifest is downloaded once and reused.
+    blood_home = HOMEBREW_CACHE/"blood-home"
+    blood_home.mkpath
+    blood_home.chmod(0700)
+
+    ENV["HOME"] = blood_home.to_s
+    ENV.delete("BLOOD_HOME")
+    ENV.delete("BLOOD_TOOLCHAIN")
+    ENV["BLOOD_TOOLCHAIN_ACTIVE"] = "0"
+    ENV["BLOOD_TOOLCHAIN_AUTO"] = "1"
     ENV["BLOOD_CACHE_DIR"] = blood_cache.to_s
     ENV["BLOOD_PKG_CACHE"] = cache.to_s
     ENV.prepend_path "PATH", formula_opt_bin("llvm") if OS.linux?

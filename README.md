@@ -7,9 +7,10 @@ It is checked out as the `ecosystem/homebrew` submodule in the
 `modelhike/modelhike-monorepo` workspace; commit formula changes here and
 update the monorepo submodule pointer in the same change.
 The formula builds the `modelhike` CLI from the tagged `modelhike-cli`
-source archive. It reuses an existing Blood 0.0.25 installation under
-`~/.blood`. If Blood is missing, the formula stops and prints Blood's official
-installation instructions.
+source archive. It accepts any working Blood installation as a bootstrap; the
+build uses the compiler toolchain pinned by the release and caches it under
+Homebrew's cache. If Blood is missing, the formula stops and prints Blood's
+official installation instructions.
 
 ## Supported platforms
 
@@ -18,7 +19,7 @@ installation instructions.
 | macOS 15+ on Apple Silicon | Supported |
 | Linux x86-64 | Supported (Homebrew on Linux; `llvm` installed as a dependency) |
 | Linux arm64 | Supported (Homebrew on Linux; `llvm` installed as a dependency) |
-| macOS Intel | Not supported (Blood 0.0.25 has no Intel macOS build) |
+| macOS Intel | Not supported (Blood has no Intel macOS build) |
 
 On Linux, the formula installs `llvm` and uses its Clang. Blood requires
 glibc 2.27+ and Clang 16+.
@@ -31,11 +32,10 @@ self-contained; Blood is not needed at runtime.
 
 For a machine without Blood installed (macOS or Linux):
 
-1. Install Blood 0.0.25 with Blood's official installer:
+1. Install Blood with Blood's official installer:
 
    ```sh
-   curl -fsSLO https://raw.githubusercontent.com/anomalyco/blood/v0.0.25/tools/install/install.sh
-   sh install.sh --version 0.0.25
+   curl -fsSL https://blood-lang.org/install.sh | sh
    export PATH="$HOME/.blood/bin:$PATH"
    blood --version
    ```
@@ -53,8 +53,12 @@ For a machine without Blood installed (macOS or Linux):
    modelhike --help
    ```
 
-If Blood 0.0.25 is already installed under `~/.blood`, skip step 1. If Blood is
-missing, `brew install` stops and prints the official installer instructions.
+If Blood is already installed, skip step 1; any working version can
+bootstrap the build because the release pins its compiler toolchain and Blood
+downloads the pin automatically. If Blood is missing, `brew install` stops and
+prints the official installer instructions. The formula looks for Blood at
+`~/.blood/bin/blood`; set `HOMEBREW_BLOOD` to a Blood executable path to use a
+different installation.
 Run the `export` and `blood --version` commands in the same terminal before
 retrying `brew install`. To make `blood` available in future terminals, add
 `export PATH="$HOME/.blood/bin:$PATH"` to your shell startup file (for example,
@@ -114,22 +118,20 @@ preflight, and generation over the embedded blueprints.
 
 ## Formula maintenance
 
-The formula pins three kinds of inputs:
+The formula pins two kinds of inputs:
 
 1. The `modelhike-cli` source tag and its GitHub archive SHA-256 (`url`/`sha256`).
-2. The required Blood version (`BLOOD_VERSION`). Blood must already be
-   installed by the user.
-3. Supported platforms: macOS 15+ on Apple Silicon (`depends_on macos: :sequoia`)
+   The tagged source pins its exact Blood compiler toolchain in its package
+   manifest; the build resolves and downloads that toolchain automatically.
+2. Supported platforms: macOS 15+ on Apple Silicon (`depends_on macos: :sequoia`)
    and Linux x86-64/arm64 (`llvm` dependency).
 
 When cutting a release:
 
 1. Bump `url` and `sha256` to the new `modelhike-cli` tag and archive checksum.
-2. If Blood changed, update `BLOOD_VERSION` and the cold-install instructions in
-   this README.
-3. Run `brew style Formula/modelhike.rb`.
-4. Follow "Test this formula from a checkout" to verify the install and test
+2. Run `brew style Formula/modelhike.rb`.
+3. Follow "Test this formula from a checkout" to verify the install and test
    pass.
-5. Commit and push this repository (`modelhike/homebrew-tap`), then commit the
+4. Commit and push this repository (`modelhike/homebrew-tap`), then commit the
    updated `ecosystem/homebrew` submodule pointer in the monorepo. Homebrew
    reads `Formula/modelhike.rb` directly from the repository root layout.
